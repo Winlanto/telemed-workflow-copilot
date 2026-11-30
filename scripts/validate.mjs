@@ -1,12 +1,13 @@
 // @ts-check
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const promptPath = join(root, "prompts", "system-prompt.md");
 const maxUTF16Length = 8000;
+const targetUTF16Length = 7850;
 const IgnoredDirectories = new Set([".git", "node_modules"]);
 
 /** @type {string[]} */
@@ -19,7 +20,7 @@ const GENERIC_PII_PATTERNS = [
     name: "Email address",
     regex: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
   },
-  { name: "IBAN", regex: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/ },
+  { name: "IBAN", regex: /\b[a-z]{2}\d{2}(?:\s*[a-z0-9]){11,30}\b/i },
   { name: "Phone number", regex: /\+\d{1,3}[\s-]?\d{3,4}[\s-]?\d{3,4}/ },
 ];
 
@@ -39,13 +40,17 @@ function validateSystemPrompt() {
       errors.push(
         `System prompt is too long: ${promptLength} characters (max: ${maxUTF16Length})`,
       );
+    } else if (promptLength > targetUTF16Length) {
+      warnings.push(
+        `System prompt exceeds target budget: ${promptLength} / ${targetUTF16Length} characters (leaves less than 150 UTF-16 buffer)`,
+      );
     }
     if (promptContent.includes("\uFFFD")) {
       errors.push(
         "Invalid replacement character (U+FFFD) found in system-prompt.md",
       );
     }
-    if (promptContent.startsWith("\uFEFF")) {
+    if (promptContent.includes("\uFEFF")) {
       errors.push("Unexpected UTF-8 BOM found in system-prompt.md");
     }
     if (promptContent.includes("\r")) {
@@ -78,7 +83,7 @@ function walk(dir) {
     } else if (entry.isFile()) {
       files.push(fullPath);
     } else {
-      warnings.push(`Skipping unknown file type: ${fullPath}`);
+      errors.push(`Skipping unscanned file type: ${fullPath}`);
     }
   }
   return files;
@@ -93,7 +98,9 @@ function scanGenericPii(files) {
     const relPath = relative(root, filePath).replaceAll("\\", "/");
     if (relPath === "scripts/validate.mjs") continue;
 
-    const content = readFileSync(filePath, "utf-8");
+    const content = readFileSync(filePath, "utf-8")
+      .normalize("NFKC")
+      .replace(/\s+/g, " ");
     for (const pattern of GENERIC_PII_PATTERNS) {
       if (pattern.regex.test(content)) {
         errors.push(`Potential ${pattern.name} pattern detected in ${relPath}`);
@@ -127,16 +134,20 @@ function scanDenylist(files) {
     return;
   }
 
-  const relDenylist = relative(root, denylistPath);
-  if (!relDenylist.startsWith("..") && !relDenylist.includes(":")) {
-    errors.push(
-      `Denylist file must be located outside the repository root: ${denylistPath}`,
-    );
+  if (!existsSync(denylistPath)) {
+    errors.push(`Denylist file not found: ${denylistPath}`);
     return;
   }
 
-  if (!existsSync(denylistPath)) {
-    errors.push(`Denylist file not found: ${denylistPath}`);
+  const relDenylist = relative(realpathSync(root), realpathSync(denylistPath));
+  const isOutsideRepo =
+    relDenylist === ".." ||
+    relDenylist.startsWith(`..${sep}`) ||
+    isAbsolute(relDenylist);
+  if (!isOutsideRepo) {
+    errors.push(
+      `Denylist file must be located outside the repository root: ${denylistPath}`,
+    );
     return;
   }
 
