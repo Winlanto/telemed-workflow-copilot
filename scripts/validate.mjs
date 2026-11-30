@@ -1,6 +1,12 @@
 // @ts-check
 
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,7 +35,7 @@ const GENERIC_PII_PATTERNS = [
  */
 function validateSystemPrompt() {
   if (!existsSync(promptPath)) {
-    warnings.push(`System prompt file not found: ${promptPath}`);
+    errors.push("System prompt file not found: prompts/system-prompt.md");
   } else {
     const promptContent = readFileSync(promptPath, "utf-8");
     const promptLength = promptContent.length;
@@ -83,7 +89,9 @@ function walk(dir) {
     } else if (entry.isFile()) {
       files.push(fullPath);
     } else {
-      errors.push(`Skipping unscanned file type: ${fullPath}`);
+      errors.push(
+        `Skipping unscanned file type: ${relative(root, fullPath).replaceAll("\\", "/")}`,
+      );
     }
   }
   return files;
@@ -92,8 +100,9 @@ function walk(dir) {
 /**
  * Scan repository files for generic PII patterns (email, IBAN, phone numbers).
  * @param {string[]} files
+ * @param {Set<string>} blockedPaths
  */
-function scanGenericPii(files) {
+function scanGenericPii(files, blockedPaths) {
   for (const filePath of files) {
     const relPath = relative(root, filePath).replaceAll("\\", "/");
     if (relPath === "scripts/validate.mjs") continue;
@@ -103,7 +112,11 @@ function scanGenericPii(files) {
       .replace(/\s+/g, " ");
     for (const pattern of GENERIC_PII_PATTERNS) {
       if (pattern.regex.test(content)) {
-        errors.push(`Potential ${pattern.name} pattern detected in ${relPath}`);
+        errors.push(
+          blockedPaths.has(relPath)
+            ? `Potential ${pattern.name} pattern detected in a repository file`
+            : `Potential ${pattern.name} pattern detected in ${relPath}`,
+        );
       }
     }
   }
@@ -112,6 +125,7 @@ function scanGenericPii(files) {
 /**
  * Fail-closed scan of repository files against an external private denylist.
  * @param {string[]} files
+ * @returns {Set<string>} Repository paths that matched a blocked term.
  */
 function scanDenylist(files) {
   const allowNoDenylist = process.argv.includes("--allow-no-denylist");
@@ -131,27 +145,48 @@ function scanDenylist(files) {
     } else {
       warnings.push("Skipping denylist scan (--allow-no-denylist passed)");
     }
-    return;
+    return new Set();
   }
 
-  if (!existsSync(denylistPath)) {
-    errors.push(`Denylist file not found: ${denylistPath}`);
-    return;
+  /** @type {string} */
+  let resolvedDenylist;
+  try {
+    resolvedDenylist = realpathSync(denylistPath);
+    if (!statSync(resolvedDenylist).isFile()) {
+      errors.push("Unable to read denylist file");
+      return new Set();
+    }
+  } catch {
+    errors.push(
+      existsSync(denylistPath)
+        ? "Unable to read denylist file"
+        : "Denylist file not found",
+    );
+    return new Set();
   }
 
-  const relDenylist = relative(realpathSync(root), realpathSync(denylistPath));
+  const relDenylist = relative(realpathSync(root), resolvedDenylist);
   const isOutsideRepo =
     relDenylist === ".." ||
     relDenylist.startsWith(`..${sep}`) ||
     isAbsolute(relDenylist);
   if (!isOutsideRepo) {
     errors.push(
-      `Denylist file must be located outside the repository root: ${denylistPath}`,
+      "Denylist file must be located outside the repository root",
     );
-    return;
+    return new Set();
   }
 
-  const blockedTerms = readFileSync(denylistPath, "utf-8")
+  /** @type {string} */
+  let denylistContent;
+  try {
+    denylistContent = readFileSync(resolvedDenylist, "utf-8");
+  } catch {
+    errors.push("Unable to read denylist file");
+    return new Set();
+  }
+
+  const blockedTerms = denylistContent
     .split(/\r?\n/)
     .map((line) =>
       line.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase(),
@@ -160,23 +195,39 @@ function scanDenylist(files) {
 
   if (blockedTerms.length === 0) {
     errors.push(
-      `Denylist file is empty or contains only comments: ${denylistPath}`,
+      "Denylist file is empty or contains only comments",
     );
-    return;
+    return new Set();
   }
 
+  const blockedPaths = new Set();
   for (const filePath of files) {
     const relPath = relative(root, filePath).replaceAll("\\", "/");
+    const normalizedPath = relPath
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    const pathMatches = blockedTerms.map((term) =>
+      normalizedPath.includes(term),
+    );
+    const hasPathMatch = pathMatches.some(Boolean);
     const normalizedContent = readFileSync(filePath, "utf-8")
       .normalize("NFKC")
       .replace(/\s+/g, " ")
       .toLowerCase();
 
     blockedTerms.forEach((term, index) => {
-      if (normalizedContent.includes(term)) {
+      if (pathMatches[index]) {
+        blockedPaths.add(relPath);
         errors.push(
-          `Blocked term match in ${relPath} (rule #${index + 1}, length: ${term.length})`,
+          `Blocked term match in a repository file path (rule #${index + 1}, length: ${term.length})`,
         );
+      }
+      if (normalizedContent.includes(term)) {
+        const message = hasPathMatch
+          ? `Blocked term match in repository file content (rule #${index + 1}, length: ${term.length})`
+          : `Blocked term match in ${relPath} (rule #${index + 1}, length: ${term.length})`;
+        errors.push(message);
       }
     });
   }
@@ -184,20 +235,23 @@ function scanDenylist(files) {
   console.log(
     `Scanned ${files.length} files against ${blockedTerms.length} denylist rules.`,
   );
+  return blockedPaths;
 }
 
 validateSystemPrompt();
 const repoFiles = walk(root);
 
-// Log all files in the repository, excluding .git and node_modules
-console.log(
-  `Validating ${repoFiles.length} files in the repository:\n${repoFiles
-    .map((f) => `  - ${relative(root, f).replaceAll("\\", "/")}`)
-    .join("\n")}`,
-);
+const blockedPaths = scanDenylist(repoFiles);
+scanGenericPii(repoFiles, blockedPaths);
 
-scanGenericPii(repoFiles);
-scanDenylist(repoFiles);
+if (blockedPaths.size === 0) {
+  // Log all files in the repository, excluding .git and node_modules
+  console.log(
+    `Validating ${repoFiles.length} files in the repository:\n${repoFiles
+      .map((f) => `  - ${relative(root, f).replaceAll("\\", "/")}`)
+      .join("\n")}`,
+  );
+}
 
 if (warnings.length > 0) {
   console.warn("\nWarnings:");

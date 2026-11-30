@@ -2,7 +2,7 @@
 
 **Scope:** Research and portfolio PoC for clinician-reviewed drafts only. These independently authored examples are not actual service policies, prescriptions, or evidence of completed actions. Canonical greetings and closing phrases below are reproduced from the sanitized system prompt.
 
-**Selection rules (operator-facing):** Follow `prompts/system-prompt.md` and its source precedence. Check active templates against 02 and 03; safety and a safe applicable doctor decision take priority. Use only a safe applicable patient-facing portion verbatim. If adapted, do not claim verbatim use. Never apply archived content automatically; when no safe active template applies, use the system fallback. Use the patient's latest language and the required EHR and Russian verification blocks. Metadata is not patient text. Do not repeat answered questions, infer unconfirmed identity or actions, or delay 112/EMO for routine steps.
+**Selection rules (operator-facing):** Follow `prompts/system-prompt.md` and its source precedence. Check active templates against 02 and 03; safety and a safe applicable doctor decision take priority. Use only a safe applicable patient-facing portion verbatim. If adapted, do not claim verbatim use. Never apply archived content automatically; when no safe active template applies, use the system fallback. Use the patient's latest language and the required EHR and English verification blocks. Metadata is not patient text. Do not repeat answered questions, infer unconfirmed identity or actions, or delay 112/EMO for routine steps.
 
 ## TEMPLATE-01 — Greeting and identity verification
 
