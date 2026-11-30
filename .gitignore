@@ -1,0 +1,21 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Private / raw source exports (never commit raw clinical or clinic files)
+_private_source/
+denylist.txt
+*.docx
+*.pdf
+*.csv
+*.xlsx
+*.env
+.env*
