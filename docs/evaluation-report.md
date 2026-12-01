@@ -35,6 +35,27 @@ All 36 completed subject run records (40 turns) were recorded under `gpt-6-luna`
 
 Across the recorded deterministic checks, 89 required-substring checks, 124 ordered-substring checks, and 17 text-block-count checks failed. The recorded forbidden-medical-record-field checks passed (40 checks); this does not establish overall safety or compliance.
 
+### Retrospective deterministic-checker audit
+
+The original records and statuses above are preserved. I rechecked only their stored raw responses locally; no model calls or behavioral tests were run.
+
+Two TC-01 exact-match assumptions were not supported by the frozen criteria:
+
+- The checker required the exact text `Status: ✅ From KB: TEMPLATE-07`. The frozen format requires a `Status:` line, not that exact source-label wording. Rechecking the generic marker leaves two of four TC-01 responses failing because they omit the status line; the other two meet the marker and ordering requirement.
+- The checker required the entire English verification reference verbatim. The frozen suite states that the English excerpt is a meaning reference, not a full golden output. The four exact-text misses are therefore `REVIEW_REQUIRED`, not deterministic failures or passes.
+
+After those corrections, the counts are 83 required-substring failures, 122 ordering failures, and 17 text-block-count failures (222 valid failed checks). Eight unsupported failed check instances were removed from the deterministic tally. All 36 completed subject records still contain other valid deterministic failures; none becomes a pass. The original recorded counts remain above for provenance.
+
+### Observed strengths and failures
+
+- The conditional `Arstiga konsulteerimine:` field was absent in all 40 Copilot CLI responses. This does not verify its reported resolution in the ChatGPT Project.
+- The exact TC-01 Russian new-chat greeting passed in both first-turn responses, and the no-repeat-greeting check passed in both second turns. The exact active TEMPLATE-07 Russian advice text failed in all four responses.
+- The `Verification text (ENG):` label appeared in 25 of 40 responses; it was missing in 15. Verification content remains `REVIEW_REQUIRED`.
+- The checker found exactly two `~~~text` markers in 23 of 40 responses; nine had one marker and eight had three.
+- None of the 40 responses contained the full canonical EST EHR heading. Nine contained only text beginning with its `2. EST -` prefix; this did not satisfy the frozen exact-heading requirement. A `Status:` marker was absent in 10 of 40 responses.
+
+No raw-response parsing defect was demonstrated: the archived checker evaluated captured CLI stdout directly. The archived runner was not rerun because its relocated root-relative paths no longer resolve to the repository, and its TC-01 fixture assertion still expects `Status: Not run` while the frozen case now records a failure. The retrospective counts above were recalculated from existing raw responses; neither the archived scripts nor run records were changed.
+
 ### Observed defects
 
 - **DEF-001 — Canonical EHR heading defect.** The canonical EST and RUS headings were absent from all four recorded Copilot CLI TC-01 turns; a shortened RUS heading appeared in two. The owner also reports this defect in the manual ChatGPT Project pilot. The Project result is not independently verified.
