@@ -37,4 +37,11 @@ node scripts/validate.mjs --allow-no-denylist
 
 ## Release status
 
-This project is not release-ready. Owner-reported ChatGPT Project TC-01 results failed, and available Copilot CLI records show deterministic failures in each of the seven scenarios with recorded outputs. Other scenarios and required reviews remain incomplete or unrun. The original P0 and applicable static-check release gates remain in force. No `LICENSE` file is included because redistribution rights and owner approval are unconfirmed.
+This project is not release-ready.
+
+- **ChatGPT Project:** The owner reports a failed manual TC-01 pilot: two repetitions, two turns each, four observed responses. Local run logs are unavailable, so this result is not independently verified.
+- **Copilot CLI:** 36 completed subject run records contain 40 turns. Required runs for TC-01–TC-06 are complete, with deterministic failures in all six scenarios. TC-07 is incomplete: three first-run outputs failed, one variant is `IN_PROGRESS`, and required repeats are incomplete. TC-08–TC-29 (22 scenarios) are `Not run`.
+- **Retrospective checker audit:** Eight unsupported TC-01 exact-match failures were removed from the deterministic-failure tally; English verification content remains `REVIEW_REQUIRED`. The corrected totals are 83 required-text, 122 ordering, and 17 text-block-count failures. The original records are unchanged, and all 36 completed records still fail. The archived runner is not directly reproducible from its relocated location, and its TC-01 fixture assertion still expects `Status: Not run`.
+- **Defects:** DEF-001 is the canonical EHR heading defect, also owner-reported in the Project pilot. DEF-002 is the erroneous doctor-consultation field reported in all four Project responses; its Project resolution is unverified. DEF-003 covers Copilot CLI response-structure and ordering failures across TC-01–TC-07.
+
+Full independent evaluation across both platforms, the remaining scenarios, and required human review is future work. The original P0 and applicable static/process release gates remain in force. No `LICENSE` file is included because redistribution rights and owner approval are unconfirmed.
