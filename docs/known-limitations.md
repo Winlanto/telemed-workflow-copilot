@@ -25,8 +25,8 @@
 ## Governance, privacy, and future work
 
 - Raw model responses and local run logs may contain sensitive evaluation content. Keep them outside version control and restrict local access; publish only reviewed, appropriately redacted evidence.
-- The repository has no `LICENSE` file. Authorship, owner approval, source provenance and redistribution rights remain unverified; do not add a license until those reviews are complete.
+- The public synthetic repository is released under the MIT License. This does not establish clinical validation or medical suitability; all clinical, behavioral, static-check, and independent-review release gates remain blocking.
 - Future work is a full independent evaluation of all 29 scenarios on each target platform, including required repetitions, recorded platform/model/configuration and hashes, and independent human clinical/semantic review. Also address DEF-001 and DEF-003 without changing frozen criteria and independently verify the reported DEF-002 resolution in ChatGPT Project.
-- Complete the remaining owner, provenance, rights, and applicable static/process reviews before considering release.
+- Complete the remaining owner, provenance, and applicable static/process reviews before considering release.
 
 The original release gate remains blocking until required P0 criteria and applicable checks pass, failures are addressed without weakening criteria, and owner and expert reviews are complete.

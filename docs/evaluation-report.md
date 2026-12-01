@@ -66,6 +66,6 @@ An earlier CLI startup attempt was recorded as `CLI_ERROR` before a model call b
 
 ## Validation and release gate
 
-The existing privacy validator passed after finalization, scanning 11 repository files against 665 denylist rules; the private denylist location is omitted. No behavioral tests or model calls were run during this finalization. The evaluator's semantic outcomes are not considered passed requirements. The remaining suite, applicable static/process checks, owner approval, source provenance and redistribution-rights reviews remain `Not run` or `Incomplete`. The original release gate remains blocking: all required P0 criteria and applicable checks must pass without weakening the frozen criteria.
+The public synthetic repository is released under the MIT License. The existing privacy validator passed after finalization, scanning 12 repository files (including `LICENSE`) against 665 denylist rules; the private denylist location is omitted. No behavioral tests or model calls were run during this finalization. The evaluator's semantic outcomes are not considered passed requirements. The remaining suite, applicable static/process checks, owner approval, and source provenance reviews remain `Not run` or `Incomplete`. All clinical, behavioral, static-check, and independent-review release gates remain blocking; all required P0 criteria and applicable checks must pass without weakening the frozen criteria.
 
 No clinical validation, production readiness, compliance, or equivalence between platforms is claimed.
